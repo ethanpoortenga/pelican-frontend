@@ -1,105 +1,118 @@
-import { Navigation } from "@/components/navigation";
-import { Button } from "@/components/ui/button";
+"use client";
+
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowRight, Zap, Shield, Palette } from "lucide-react";
-import Link from "next/link";
+import { toast } from "sonner";
+import { Shield, RefreshCw } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useRouter } from "next/navigation";
+import { GoogleSignIn } from "@/components/google-signin";
 
 export default function Home() {
-  return (
-    <>
-      <Navigation />
-      <main className="flex-1">
-        {/* Hero Section */}
-        <section className="container px-4 py-24 md:py-32">
-          <div className="mx-auto max-w-[980px] text-center">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-6xl md:text-7xl">
-              Welcome to <span className="text-primary">Pelican</span>
-            </h1>
-            <p className="mt-6 text-lg text-muted-foreground sm:text-xl">
-              A modern web application built with Next.js, React, and shadcn/ui.
-              Featuring a beautiful UI, authentication, and real-time data management.
-            </p>
-            <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:justify-center">
-              <Link href="/dashboard">
-                <Button size="lg" className="gap-2">
-                  Get Started <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/auth/login">
-                <Button size="lg" variant="outline">
-                  Sign In
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </section>
+  const { googleLogin, isLoading: authLoading, isAuthenticated } = useAuth();
+  const router = useRouter();
 
-        {/* Features Section */}
-        <section className="container px-4 py-16">
-          <div className="mx-auto max-w-6xl">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Everything you need to build modern apps
-              </h2>
-              <p className="mt-4 text-lg text-muted-foreground">
-                Powered by the latest technologies and best practices
+  // Redirect if already authenticated
+  if (isAuthenticated) {
+    router.push("/dashboard");
+    return null;
+  }
+
+  const handleGoogleSuccess = async (credential: string) => {
+    try {
+      const success = await googleLogin(credential);
+      if (success) {
+        toast.success("Successfully signed in with Google!");
+        router.push("/dashboard");
+      } else {
+        toast.error("Google sign-in failed");
+      }
+    } catch (error) {
+      toast.error("Google sign-in failed. Please try again.");
+    }
+  };
+
+  const handleGoogleError = (error: any) => {
+    console.error("Google sign-in error:", error);
+    toast.error("Google sign-in failed. Please try again.");
+  };
+
+  // Show loading if auth is still loading
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted">
+        <div className="text-center">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4 text-primary" />
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+      <div className="w-full max-w-md">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="flex justify-center mb-4">
+            <Shield className="h-16 w-16 text-primary" />
+          </div>
+          <h1 className="text-4xl font-bold mb-2">Pelican</h1>
+          <p className="text-muted-foreground text-lg">
+            Simple. Secure. Connected.
+          </p>
+        </div>
+        
+        {/* Sign In Card */}
+        <Card className="border-2">
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl">Welcome</CardTitle>
+            <CardDescription className="text-base">
+              Continue with your Google account to get started
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Google Sign-In */}
+            <div className="flex justify-center">
+              <GoogleSignIn
+                onSuccess={handleGoogleSuccess}
+                onError={handleGoogleError}
+                disabled={authLoading}
+              />
+            </div>
+
+            {/* Info note */}
+            <div className="p-4 bg-muted/50 rounded-lg border">
+              <p className="text-sm text-muted-foreground text-center">
+                <strong>One-click authentication</strong><br />
+                Sign up or log in automatically with your Google account.
+                Your account will be created if it doesn't exist.
               </p>
             </div>
-            <div className="grid gap-8 md:grid-cols-3">
-              <Card>
-                <CardHeader>
-                  <Zap className="h-10 w-10 text-primary mb-4" />
-                  <CardTitle>Lightning Fast</CardTitle>
-                  <CardDescription>
-                    Built with Next.js 15 and React 19 for optimal performance and user experience
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li>• Server components</li>
-                    <li>• Optimized bundling</li>
-                    <li>• Edge runtime support</li>
-                  </ul>
-                </CardContent>
-              </Card>
 
-              <Card>
-                <CardHeader>
-                  <Shield className="h-10 w-10 text-primary mb-4" />
-                  <CardTitle>Secure by Default</CardTitle>
-                  <CardDescription>
-                    Enterprise-grade security with authentication and authorization built-in
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li>• JWT authentication</li>
-                    <li>• Role-based access</li>
-                    <li>• Data encryption</li>
-                  </ul>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <Palette className="h-10 w-10 text-primary mb-4" />
-                  <CardTitle>Beautiful UI</CardTitle>
-                  <CardDescription>
-                    Modern, accessible components with dark mode support out of the box
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm text-muted-foreground">
-                    <li>• shadcn/ui components</li>
-                    <li>• Tailwind CSS</li>
-                    <li>• Responsive design</li>
-                  </ul>
-                </CardContent>
-              </Card>
+            {/* Features */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center gap-3 text-sm">
+                <div className="h-2 w-2 bg-green-500 rounded-full" />
+                <span>Secure OAuth authentication</span>
+              </div>
+              <div className="flex items-center gap-3 text-sm">
+                <div className="h-2 w-2 bg-blue-500 rounded-full" />
+                <span>Real-time system monitoring</span>
+              </div>
+              <div className="flex items-center gap-3 text-sm">
+                <div className="h-2 w-2 bg-purple-500 rounded-full" />
+                <span>Modern dashboard interface</span>
+              </div>
             </div>
-          </div>
-        </section>
-      </main>
-    </>
+          </CardContent>
+        </Card>
+
+        {/* Footer */}
+        <div className="text-center mt-8 text-sm text-muted-foreground">
+          Built with Next.js, React, and TypeScript
+        </div>
+      </div>
+    </div>
   );
 }

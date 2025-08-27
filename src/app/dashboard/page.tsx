@@ -1,267 +1,263 @@
 "use client";
 
-import { Navigation } from "@/components/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { 
-  TrendingUp, 
-  Users, 
-  DollarSign, 
-  Activity,
-  Download,
-  RefreshCw
-} from "lucide-react";
 import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { LogOut, RefreshCw, Database, Server, Wifi, User, Moon, Sun } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { api } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-interface MetricCardProps {
-  title: string;
-  value: string;
-  change: string;
-  trend: "up" | "down";
-  icon: React.ElementType;
-}
-
-function MetricCard({ title, value, change, trend, icon: Icon }: MetricCardProps) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        <p className="text-xs text-muted-foreground">
-          <span className={trend === "up" ? "text-green-600" : "text-red-600"}>
-            {change}
-          </span>{" "}
-          from last month
-        </p>
-      </CardContent>
-    </Card>
-  );
+interface HealthStatus {
+  status: string;
+  timestamp: string;
+  uptime: number;
+  environment: string;
 }
 
 export default function Dashboard() {
+  const { user, logout, isLoading: authLoading } = useAuth();
+  const router = useRouter();
+  const { setTheme } = useTheme();
+  const [healthStatus, setHealthStatus] = useState<HealthStatus | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [lastChecked, setLastChecked] = useState<Date | null>(null);
 
-  const handleRefresh = () => {
+  // Check backend health on component mount
+  useEffect(() => {
+    checkBackendHealth();
+  }, []);
+
+  const checkBackendHealth = async () => {
     setIsLoading(true);
-    setTimeout(() => {
+    try {
+      const health = await api.health.check();
+      setHealthStatus(health);
+      setLastChecked(new Date());
+      toast.success("Backend connection verified");
+    } catch (error) {
+      console.error("Health check failed:", error);
+      toast.error("Could not connect to backend");
+      setHealthStatus(null);
+    } finally {
       setIsLoading(false);
-      setLastUpdated(new Date());
-    }, 1000);
-  };
-
-  const metrics = [
-    {
-      title: "Total Revenue",
-      value: "$45,231.89",
-      change: "+20.1%",
-      trend: "up" as const,
-      icon: DollarSign,
-    },
-    {
-      title: "Active Users",
-      value: "2,350",
-      change: "+180",
-      trend: "up" as const,
-      icon: Users,
-    },
-    {
-      title: "Growth Rate",
-      value: "12.5%",
-      change: "+4.75%",
-      trend: "up" as const,
-      icon: TrendingUp,
-    },
-    {
-      title: "Active Now",
-      value: "573",
-      change: "-29",
-      trend: "down" as const,
-      icon: Activity,
-    },
-  ];
-
-  const recentActivity = [
-    { id: 1, user: "John Doe", action: "Completed purchase", time: "2 minutes ago", status: "success" },
-    { id: 2, user: "Jane Smith", action: "Updated profile", time: "5 minutes ago", status: "info" },
-    { id: 3, user: "Bob Johnson", action: "Submitted report", time: "10 minutes ago", status: "success" },
-    { id: 4, user: "Alice Brown", action: "Requested support", time: "15 minutes ago", status: "warning" },
-    { id: 5, user: "Charlie Wilson", action: "Deleted item", time: "20 minutes ago", status: "danger" },
-  ];
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "success": return "bg-green-500";
-      case "info": return "bg-blue-500";
-      case "warning": return "bg-yellow-500";
-      case "danger": return "bg-red-500";
-      default: return "bg-gray-500";
     }
   };
 
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success("Logged out successfully");
+      router.push("/");
+    } catch (error) {
+      toast.error("Logout failed");
+    }
+  };
+
+  // Show loading if auth is still loading
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <>
-      <Navigation />
-      <main className="flex-1">
-        <div className="container px-4 py-8">
-          {/* Header */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-8">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-              <p className="text-muted-foreground">
-                Welcome back! Here's an overview of your performance.
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading}>
-                <RefreshCw className={`mr-2 h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
-                Refresh
-              </Button>
-              <Button size="sm">
-                <Download className="mr-2 h-4 w-4" />
-                Export
-              </Button>
-            </div>
+    <div className="min-h-screen bg-gradient-to-br from-background to-muted p-4">
+      <div className="container max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold">Dashboard</h1>
+            <p className="text-muted-foreground">System status and connection info</p>
           </div>
-
-          {/* Metrics Grid */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            {metrics.map((metric, index) => (
-              <MetricCard key={index} {...metric} />
-            ))}
-          </div>
-
-          {/* Main Content */}
-          <Tabs defaultValue="overview" className="space-y-4">
-            <TabsList>
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="analytics">Analytics</TabsTrigger>
-              <TabsTrigger value="reports">Reports</TabsTrigger>
-              <TabsTrigger value="notifications">Notifications</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="overview" className="space-y-4">
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-                {/* Chart Placeholder */}
-                <Card className="col-span-4">
-                  <CardHeader>
-                    <CardTitle>Revenue Overview</CardTitle>
-                    <CardDescription>Monthly revenue for the last 6 months</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                      <div className="text-center">
-                        <Activity className="h-12 w-12 mx-auto mb-4" />
-                        <p>Chart visualization would go here</p>
-                        <p className="text-sm mt-2">Connect to a data source to display real data</p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Recent Activity */}
-                <Card className="col-span-3">
-                  <CardHeader>
-                    <CardTitle>Recent Activity</CardTitle>
-                    <CardDescription>Latest actions from your users</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {recentActivity.map((activity) => (
-                        <div key={activity.id} className="flex items-center space-x-4">
-                          <div className={`h-2 w-2 rounded-full ${getStatusColor(activity.status)}`} />
-                          <div className="flex-1 space-y-1">
-                            <p className="text-sm font-medium leading-none">
-                              {activity.user}
-                            </p>
-                            <p className="text-sm text-muted-foreground">
-                              {activity.action}
-                            </p>
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {activity.time}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="analytics">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Analytics</CardTitle>
-                  <CardDescription>Detailed analytics and insights</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[400px] flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                      <TrendingUp className="h-12 w-12 mx-auto mb-4" />
-                      <p>Advanced analytics coming soon</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="reports">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Reports</CardTitle>
-                  <CardDescription>Generate and download reports</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="h-[400px] flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                      <Download className="h-12 w-12 mx-auto mb-4" />
-                      <p>Report generation coming soon</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="notifications">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Notifications</CardTitle>
-                  <CardDescription>System notifications and alerts</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center space-x-4 p-4 border rounded-lg">
-                      <Badge>New</Badge>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">System Update Available</p>
-                        <p className="text-sm text-muted-foreground">Version 2.0 is now available</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-4 p-4 border rounded-lg">
-                      <Badge variant="secondary">Info</Badge>
-                      <div className="flex-1">
-                        <p className="text-sm font-medium">Scheduled Maintenance</p>
-                        <p className="text-sm text-muted-foreground">Planned for next Sunday</p>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
-
-          {/* Footer */}
-          <div className="mt-8 text-center text-sm text-muted-foreground">
-            Last updated: {lastUpdated.toLocaleTimeString()}
+          <div className="flex items-center gap-2">
+            {/* Theme Toggle */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                  <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                  <span className="sr-only">Toggle theme</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setTheme("light")}>
+                  <Sun className="mr-2 h-4 w-4" />
+                  <span>Light</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTheme("dark")}>
+                  <Moon className="mr-2 h-4 w-4" />
+                  <span>Dark</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTheme("system")}>
+                  <span>System</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            
+            <Button 
+              variant="outline" 
+              onClick={handleLogout}
+              className="gap-2"
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </Button>
           </div>
         </div>
-      </main>
-    </>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* User Info */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="h-5 w-5" />
+                User Information
+              </CardTitle>
+              <CardDescription>Your account details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {user ? (
+                <>
+                  <div>
+                    <p className="text-sm font-medium">Email</p>
+                    <p className="text-muted-foreground">{user.email}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Name</p>
+                    <p className="text-muted-foreground">{user.name || "Not set"}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Role</p>
+                    <Badge variant={user.role === "admin" ? "default" : "secondary"}>
+                      {user.role}
+                    </Badge>
+                  </div>
+                </>
+              ) : (
+                <p className="text-muted-foreground">User information not available</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Backend Status */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Server className="h-5 w-5" />
+                Backend Status
+              </CardTitle>
+              <CardDescription>Connection to the API server</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Connection</p>
+                <Badge variant={healthStatus ? "default" : "destructive"}>
+                  <Wifi className="h-3 w-3 mr-1" />
+                  {healthStatus ? "Connected" : "Disconnected"}
+                </Badge>
+              </div>
+              
+              {healthStatus && (
+                <>
+                  <div>
+                    <p className="text-sm font-medium">Status</p>
+                    <p className="text-muted-foreground">{healthStatus.status}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Environment</p>
+                    <p className="text-muted-foreground">{healthStatus.environment}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Uptime</p>
+                    <p className="text-muted-foreground">
+                      {Math.floor(healthStatus.uptime / 60)}m {Math.floor(healthStatus.uptime % 60)}s
+                    </p>
+                  </div>
+                </>
+              )}
+              
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={checkBackendHealth}
+                disabled={isLoading}
+                className="w-full gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+                Check Connection
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Database Status */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Database className="h-5 w-5" />
+                Database Status
+              </CardTitle>
+              <CardDescription>Supabase PostgreSQL connection</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-medium">Database</p>
+                <Badge variant="default">
+                  PostgreSQL 17.4
+                </Badge>
+              </div>
+              <div>
+                <p className="text-sm font-medium">Provider</p>
+                <p className="text-muted-foreground">Supabase</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium">Status</p>
+                <p className="text-muted-foreground">Connected & Ready</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Last Updated */}
+          <Card>
+            <CardHeader>
+              <CardTitle>System Info</CardTitle>
+              <CardDescription>Current session details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {lastChecked && (
+                <div>
+                  <p className="text-sm font-medium">Last Health Check</p>
+                  <p className="text-muted-foreground">
+                    {lastChecked.toLocaleTimeString()}
+                  </p>
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium">Frontend</p>
+                <p className="text-muted-foreground">Next.js 15 + React 19</p>
+              </div>
+              <div>
+                <p className="text-sm font-medium">Backend</p>
+                <p className="text-muted-foreground">Express.js + TypeScript</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
   );
 }
